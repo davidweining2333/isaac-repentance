@@ -71,8 +71,11 @@ isaac-repentance/
 ### 卡牌 `cards.json` / 药丸 `pills.json`
 `id`、`name`、`name_zh`、`description_en`、`description_zh`、（卡牌另有 `quote`、`added_in`）
 
+### 变形 / 套装 `transformations.json`
+`id`、`name`、`items`（道具 ID）、`trinkets`（饰品 ID）、`pills`（药丸名）、`threshold`、`effect_en`、`added_in`、`wiki_page`。成员来自 wiki 的 `collectible_tag`（guppy/fly/mushroom/angel/bob/syringe/mom/baby/devil/poop/book/spider），Adult / Stompy / Necromancer / Super Bum 按特殊规则补充；中文套装名和效果在 `i18n/zh.json` 的 `transformations` / `transformation_effects`。
+
 ### 道具池 `item_pools.json`
-`name`、`is_greed`（贪婪模式）、`price_type`、`items`（`{name, weight}` 数组）
+`name`、`is_greed`（贪婪模式）、`price_type`、`items`（`{name, weight}` 数组）。App 会把 33 个池归并为 9 类房间（宝箱房、商店、恶魔房、天使房、Boss 房、秘密房、图书馆、星球房、诅咒房）以及金箱子、红箱子、乞丐、钥匙大师等来源，并在道具详情中显示。
 
 ### 角色 `characters.json`
 `id`、`name`、`damage`、`tears`、`speed`、`range`、`unlocked_by`、`added_in`
@@ -159,7 +162,7 @@ python3 build.py
 
 ## 七、图鉴 App（网页版 / PWA）
 
-`app/web/` 是可直接使用的图鉴应用：模糊搜索 + 拍照识别，纯前端；默认使用免模型的像素模板，也可选拍屏小模型（CNN）、OpenCV ORB 或端侧 DINOv2 向量识别。搜索栏和分类栏吸顶，结果一次全部显示、不再分页；桌面端图标保持原大小，手机端缩小到约四分之一面积。卡片只显示图标，类型用边框颜色区分；道具图标右上角显示品质等级，主动道具左上角显示电池角标、中间数字为充能数量（房间数；绿色电池表示随时间自动充能，数字为秒数，如 `4s`=每 4 秒自动充能），点开详情会写明充能数、充能方式和解锁条件（成就名与达成条件，中英文均有），并附「以撒 Wiki」跳转链接（灰机中文维基 isaac.huijiwiki.com，按中文名定位页面）。「全部」只混合道具 / 饰品 / 卡牌，药丸和房间在独立分类中显示为文字卡片（房间含 27 条中文机制说明）。搜索页支持按房间道具池和道具品质筛选道具（普通/贪婪模式合并；品质 0–4 可多选，含「无品质」；选中房间或品质会自动切到「道具」，切到其他分类会清空筛选）。图标颜色标签从图标内部像素提取，忽略透明边缘和黑色描边，只有成片黑色主体才标「黑色」，每个图标最多取两个主色。
+`app/web/` 是可直接使用的图鉴应用：模糊搜索 + 拍照识别，纯前端；默认使用免模型的像素模板，也可选拍屏小模型（CNN）、OpenCV ORB 或端侧 DINOv2 向量识别。搜索栏和分类栏吸顶，结果一次全部显示、不再分页；桌面端图标保持原大小，手机端缩小到约四分之一面积。卡片只显示图标，类型用边框颜色区分；道具图标右上角显示品质等级，主动道具左上角显示电池角标、中间数字为充能数量（房间数；绿色电池表示随时间自动充能，数字为秒数，如 `4s`=每 4 秒自动充能），点开详情会写明充能数、充能方式、可参与套装、房间/来源和解锁条件（成就名与达成条件，中英文均有），并附「以撒 Wiki」跳转链接（灰机中文维基 isaac.huijiwiki.com，按中文名定位页面）。「全部」只混合道具 / 饰品 / 卡牌，套装、药丸和房间在独立分类中显示；道具/饰品卡片右下角的紫色「套」表示可参与变形套装，左下角彩色圆点表示道具出现的房间。套装分类可查看 16 个套装的效果、触发条件和完整成员，套装成员也能继续点开道具详情。搜索页支持按房间道具池和道具品质筛选道具（普通/贪婪模式合并；品质 0–4 可多选，含「无品质」；选中房间或品质会自动切到「道具」，切到其他分类会清空筛选）。图标颜色标签从图标内部像素提取，忽略透明边缘和黑色描边，只有成片黑色主体才标「黑色」，每个图标最多取两个主色。
 
 ### 全资料查看器 `viewer.html`
 
@@ -191,7 +194,7 @@ python3 -m http.server 8765
 ### 手机上使用
 
 部署到任意静态托管后，用手机浏览器打开，选择「添加到主屏幕」，即可像 App 一样全屏使用。
-默认像素模板的搜索与识别在首次加载后即全部本地化；ORB / 端侧 DINOv2 首次切换需联网下载一次（约 15MB / 35–37MB），之后也会缓存并离线可用。在「说明」页点「缓存全部图标（约 4MB）」可把 1000 张图标也存到本地。
+默认像素模板的搜索与识别在首次加载后即全部本地化；ORB / 端侧 DINOv2 首次切换需联网下载一次（约 15MB / 35–37MB），之后也会缓存并离线可用。在「说明」页点「缓存全部图标（约 4MB）」可把图标和 16 个套装形象也存到本地。
 
 ### 推到 GitHub
 
@@ -233,14 +236,14 @@ npx wrangler deploy
 - `/manifest.json`、`/sw.js` 都返回 200
 - `/app/web/vendor/transformers/ort-wasm.wasm` 返回 200，响应头 `Content-Type: application/wasm`
 - 控制台没有 `no available backend found` / `both async and sync fetching of the wasm failed`
-- 桌面浏览器 DevTools → Application：Manifest 显示可安装，Service Worker 为 activated；缓存里能看到 `isaac-guide-v20`
+- 桌面浏览器 DevTools → Application：Manifest 显示可安装，Service Worker 为 activated；缓存里能看到 `isaac-guide-v22`
 - 手机「添加到主屏幕」后开飞行模式：搜索、识别仍可用
 
 > 必须 HTTPS 才能启用 Service Worker / 离线缓存。本地预览用 `python3 -m http.server 8765`。`_headers` 负责 WASM MIME 和 `app.js` / `sw.js` 的缓存头；如果托管平台不支持 `_headers`，至少确保服务器把 `.wasm` 返回为 `application/wasm`。
 
 ### 更新
 
-`git push` 后 Cloudflare Worker 会重新部署。改过 HTML/JS 后，把 `sw.js` 顶部的 `V` 加一（当前 `isaac-guide-v20`），强制老用户换新外壳；替换图标时把 `IMG` 加一；改 ORB 特征库、DINOv2 模型或运行库时把 `ENGINE` 加一（当前 `isaac-engine-v1`），否则老的引擎缓存会继续命中。仅新增 `ort-wasm.wasm` 这类按需加载的缺失文件时不需要清空 `ENGINE`，Service Worker 会自动补下载。
+`git push` 后 Cloudflare Worker 会重新部署。改过 HTML/JS 后，把 `sw.js` 顶部的 `V` 加一（当前 `isaac-guide-v22`），强制老用户换新外壳；替换图标时把 `IMG` 加一；改 ORB 特征库、DINOv2 模型或运行库时把 `ENGINE` 加一（当前 `isaac-engine-v1`），否则老的引擎缓存会继续命中。仅新增 `ort-wasm.wasm` 这类按需加载的缺失文件时不需要清空 `ENGINE`，Service Worker 会自动补下载。
 
 ### 五个识别后端
 

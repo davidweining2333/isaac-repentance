@@ -211,6 +211,25 @@ transformations = {
     "Super Bum": "乞丐套装",
 }
 
+transformation_effects = {
+    "Guppy": "获得飞行；眼泪命中敌人时有 66% 概率生成一只蓝苍蝇。",
+    "Beelzebub": "获得飞行；小型敌方苍蝇变成蓝苍蝇，较大的苍蝇变为友方并跟随以撒跨房间、跨楼层。",
+    "Fun Guy": "获得 1 个红心容器。",
+    "Seraphim (Transformation)": "获得飞行，并获得 3 颗魂心。",
+    "Bob": "走过的地方留下绿色毒液，每秒造成 20 点伤害；免疫中毒。",
+    "Spun": "伤害 +2、移速 +0.15，变形时掉落一颗随机药丸。",
+    "Yes Mother?": "获得一把跟在身后的静止菜刀，接触造成 2 倍眼泪伤害，并像妈妈菜刀一样参与协同。",
+    "Conjoined": "头部两侧长出肿瘤，额外斜向发射眼泪；伤害 -0.3、射速 -0.3。",
+    "Leviathan": "获得飞行，并获得 2 颗黑心。",
+    "Oh Crap": "摧毁大便时恢复半颗红心。",
+    "Bookworm": "约 25% 的概率同时从双眼发射额外眼泪（类似 20/20）。",
+    "Adult": "获得 1 个红心容器，以撒的声音会变低沉。",
+    "Spider Baby (Transformation)": "获得一只蜘蛛跟班，接触敌人时施加随机异常状态。",
+    "Stompy": "受伤时有概率引发岩石波；忏悔中可以直接踩碎石头等可破坏障碍。",
+    "Necromancer": "死灵之书得到强化：每层可无充能间隔使用 10 次，用完后本层剩余时间变回普通死灵之书。",
+    "Super Bum": "把乞丐朋友、黑暗乞丐和钥匙乞丐替换为超级乞丐；超级乞丐会收集所有乞丐的掉落，并给予双倍奖励。",
+}
+
 # ---------------------------------------------------------------- floors
 floors = {
     "Special Rooms": "特殊房间",
@@ -342,6 +361,7 @@ overlay = {
     "entity_images": entity_images,
     "transformation_images": transformation_images,
     "transformations": transformations,
+    "transformation_effects": transformation_effects,
     "floors": floors,
     "room_types": room_types,
     "room_guides": {k: {"title_zh": v[0], "summary_zh": v[1]} for k, v in room_guides.items()},

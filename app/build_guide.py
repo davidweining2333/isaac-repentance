@@ -183,8 +183,115 @@ trinkets = [build_entry("trinkets", r) for r in load(os.path.join(DATASET, "trin
 cards = [build_entry("cards", r) for r in load(os.path.join(DATASET, "cards.json"))]
 pills = [build_entry("pills", r) for r in load(os.path.join(DATASET, "pills.json"))]
 
+ZH = load(os.path.join(ROOT, "i18n", "zh.json"))
+
+# ---- 房间 / 来源：把 item_pools 的 33 个池子归到用户可以理解的房间或来源 ----
+ROOM_GROUPS = [
+    ("treasure", "宝箱房", ["Treasure Room", "Greed Treasure Room"]),
+    ("shop", "商店", ["Shop", "Greed Shop", "Baby Shop"]),
+    ("devil", "恶魔房", ["Devil Room", "Greed Devil Room"]),
+    ("angel", "天使房", ["Angel Room", "Greed Angel Room"]),
+    ("boss", "Boss 房", ["Boss", "Greed Boss"]),
+    ("secret", "秘密房", ["Secret Room", "Ultra Secret Room", "Greed Secret Room"]),
+    ("library", "图书馆", ["Library", "Greed Library"]),
+    ("planetarium", "星球房", ["Planetarium"]),
+    ("curse", "诅咒房", ["Curse Room", "Greed Curse Room"]),
+]
+SOURCE_GROUPS = [
+    ("golden", "金箱子", ["Golden Chest", "Greed Golden Chest"]),
+    ("redchest", "红箱子", ["Red Chest"]),
+    ("wooden", "木箱子", ["Wooden Chest"]),
+    ("momschest", "妈妈的箱子", ["Mom's Chest"]),
+    ("oldchest", "旧箱子", ["Old Chest"]),
+    ("beggar", "乞丐", ["Beggar", "Bomb Bum", "Battery Bum", "Devil Beggar", "Rotten Beggar"]),
+    ("keymaster", "钥匙大师", ["Key Master"]),
+    ("shellgame", "猜壳游戏", ["Shell Game"]),
+    ("crane", "夹娃娃机", ["Crane Game"]),
+]
+GROUP_LABEL = {k: label for k, label, _ in ROOM_GROUPS + SOURCE_GROUPS}
+POOL_GROUP = {pool: key for key, _, pools in ROOM_GROUPS + SOURCE_GROUPS for pool in pools}
+ROOM_KEYS = {k for k, _, _ in ROOM_GROUPS}
+
+item_by_norm = {}
+for it in items:
+    item_by_norm[norm(it["name"])] = it["id"]
+
+rooms_by_item = {}
+sources_by_item = {}
+for p in load(os.path.join(DATASET, "item_pools.json")):
+    key = POOL_GROUP.get(p.get("name"))
+    if not key:
+        continue
+    for e in p.get("items", []):
+        iid = item_by_norm.get(norm(e.get("name")))
+        if iid is None:
+            continue
+        sources_by_item.setdefault(iid, set()).add(key)
+        if key in ROOM_KEYS:
+            rooms_by_item.setdefault(iid, set()).add(key)
+
+# ---- 套装：items / trinkets / pills 反查，卡片和详情共用 ----
+item_by_id = {it["id"]: it for it in items}
+trinket_by_id = {t["id"]: t for t in trinkets}
+pill_by_norm = {norm(p["name"]): p for p in pills}
+sets_by_item = {}
+sets_by_trinket = {}
+sets = []
+for t in load(os.path.join(DATASET, "transformations.json")):
+    tid = t.get("id")
+    name = t.get("name", "")
+    name_zh = ZH.get("transformations", {}).get(name, "")
+    effect_zh = ZH.get("transformation_effects", {}).get(name, "")
+    image = t.get("image") or ZH.get("transformation_images", {}).get(name, "")
+    item_ids = sorted(set(t.get("items", [])))
+    trinket_ids = sorted(set(t.get("trinkets", [])))
+    set_pills = list(t.get("pills", []))
+    set_pills_zh = []
+    for pill_name in set_pills:
+        pill = pill_by_norm.get(norm(pill_name))
+        set_pills_zh.append((pill.get("name_zh") or pill_name) if pill else pill_name)
+    member_terms = [item_by_id[i]["name_zh"] or item_by_id[i]["name"] for i in item_ids if i in item_by_id]
+    member_terms += [trinket_by_id[i]["name_zh"] or trinket_by_id[i]["name"] for i in trinket_ids if i in trinket_by_id]
+    entry = {
+        "id": tid,
+        "name": name,
+        "name_zh": name_zh or name,
+        "effect_en": t.get("effect_en", ""),
+        "effect_zh": effect_zh,
+        "threshold": t.get("threshold", 3),
+        "item_ids": item_ids,
+        "trinket_ids": trinket_ids,
+        "pills": set_pills,
+        "pills_zh": set_pills_zh,
+        "image": image,
+        "image_url": t.get("image_url", ""),
+        "wiki_page": t.get("wiki_page", name),
+        "search": " ".join(filter(None, [
+            name, name_zh, t.get("effect_en", ""), effect_zh,
+            "套装", "变形", *member_terms, *set_pills, *set_pills_zh,
+        ])).lower(),
+    }
+    sets.append(entry)
+    for iid in item_ids:
+        sets_by_item.setdefault(iid, []).append(tid)
+    for tid_ in trinket_ids:
+        sets_by_trinket.setdefault(tid_, []).append(tid)
+
+set_names_zh = {s["id"]: s["name_zh"] for s in sets}
+for it in items:
+    it["sets"] = sorted(sets_by_item.get(it["id"], []))
+    it["rooms"] = [{"key": k, "label": GROUP_LABEL[k]} for k in sorted(rooms_by_item.get(it["id"], set()))]
+    it["sources"] = [{"key": k, "label": GROUP_LABEL[k]} for k in sorted(sources_by_item.get(it["id"], set()))]
+    extra = [set_names_zh[i] for i in it["sets"]] + [r["label"] for r in it["rooms"]]
+    if extra:
+        it["search"] += " " + " ".join(extra).lower()
+for t in trinkets:
+    t["sets"] = sorted(sets_by_trinket.get(t["id"], []))
+    if t["sets"]:
+        t["search"] += " " + " ".join(set_names_zh[i] for i in t["sets"]).lower()
+
 # ---- 房间说明：room_guides（英文机制文）+ i18n 中文摘要 ----
-zh_rooms = load(os.path.join(ROOT, "i18n", "zh.json")).get("room_guides", {})
+zh_rooms = ZH.get("room_guides", {})
 rooms = []
 for key in load(os.path.join(DATASET, "room_guides.json")):
     z = zh_rooms.get(key, {})
@@ -198,18 +305,21 @@ for key in load(os.path.join(DATASET, "room_guides.json")):
     })
 
 guide = {"meta": {"items": len(items), "trinkets": len(trinkets), "cards": len(cards),
-                  "pills": len(pills), "rooms": len(rooms)},
-         "items": items, "trinkets": trinkets, "cards": cards, "pills": pills, "rooms": rooms}
+                  "pills": len(pills), "rooms": len(rooms), "sets": len(sets)},
+         "items": items, "trinkets": trinkets, "cards": cards, "pills": pills,
+         "rooms": rooms, "sets": sets}
 js = "window.GUIDE = " + json.dumps(guide, ensure_ascii=False, separators=(",", ":")) + ";\n"
 open(os.path.join(OUT, "guide.js"), "w", encoding="utf-8").write(js)
 
 # 图片清单（供 PWA 一键离线缓存；相对于仓库根目录）
-imgs = sorted({x["image"] for x in items + trinkets + cards + pills if x.get("image")})
+imgs = sorted({x["image"] for x in items + trinkets + cards + pills + sets if x.get("image")})
 open(os.path.join(OUT, "images.json"), "w", encoding="utf-8").write(
     json.dumps(imgs, ensure_ascii=False, separators=(",", ":")))
 
 n_nick = sum(1 for x in items+trinkets+cards+pills if x["nick"])
 n_look = sum(1 for x in items+trinkets+cards+pills if x["look"])
-print(f"items={len(items)} trinkets={len(trinkets)} cards={len(cards)} pills={len(pills)} rooms={len(rooms)}")
-print(f"含俗称={n_nick}  含象形标签={n_look}")
+n_sets = sum(1 for x in items+trinkets if x.get("sets"))
+n_rooms = sum(1 for x in items if x.get("rooms"))
+print(f"items={len(items)} trinkets={len(trinkets)} cards={len(cards)} pills={len(pills)} rooms={len(rooms)} sets={len(sets)}")
+print(f"含俗称={n_nick}  含象形标签={n_look}  参与套装={n_sets}  有房间来源={n_rooms}")
 print(f"web/guide.js {len(js)/1024:.0f}KB  ·  web/images.json {len(imgs)} 张")

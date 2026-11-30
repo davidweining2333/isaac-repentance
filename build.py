@@ -471,25 +471,115 @@ for r in cargo["player"]:
 characters.sort(key=lambda x: (x["id"] is None, x["id"] or 0))
 
 
-# ---------------------------------------------------------------- 变形
+# ---------------------------------------------------------------- 变形 / 套装
+# wiki Cargo 的 collectible_tag 与游戏内 Repentance+ 套装判定一致：
+# guppy / fly / mushroom / angel / bob / syringe / mom / baby / devil /
+# poop / book / spider 这些 tag 直接对应 12 个套装。
+# Adult / Stompy / Necromancer / Super Bum 没有对应 tag，单独列出。
+TRANSFORMATIONS_META = {
+    "Guppy": {
+        "tag": "guppy", "added_in": "Rebirth",
+        "trinkets": ["Kid's Drawing"],
+        "effect_en": "Grants flight and adds a 66% chance to spawn a Blue Fly when a tear hits an enemy.",
+    },
+    "Beelzebub": {
+        "tag": "fly", "added_in": "Rebirth",
+        "effect_en": "Grants flight. Converts small enemy flies into Blue Flies; larger flies become friendly and follow Isaac between rooms.",
+    },
+    "Fun Guy": {
+        "tag": "mushroom", "added_in": "Afterbirth",
+        "effect_en": "+1 Red Heart Container.",
+    },
+    "Seraphim (Transformation)": {
+        "tag": "angel", "added_in": "Afterbirth",
+        "effect_en": "Grants flight and gives +3 Soul Hearts.",
+    },
+    "Bob": {
+        "tag": "bob", "added_in": "Afterbirth",
+        "trinkets": ["Bob's Bladder"],
+        "effect_en": "Isaac leaves a trail of green poisonous creep that deals 20 damage per second; grants poison immunity.",
+    },
+    "Spun": {
+        "tag": "syringe", "added_in": "Afterbirth",
+        "effect_en": "Gives +2 damage and +0.15 speed, and spawns a random pill upon transformation.",
+    },
+    "Yes Mother?": {
+        "tag": "mom", "added_in": "Afterbirth",
+        "effect_en": "Isaac gains a stationary knife that trails directly behind him and synergizes like Mom's Knife.",
+    },
+    "Conjoined": {
+        "tag": "baby", "added_in": "Afterbirth",
+        "effect_en": "Adds two tumors that fire diagonally from Isaac's head. -0.3 Damage, -0.3 Tears.",
+    },
+    "Leviathan": {
+        "tag": "devil", "added_in": "Afterbirth",
+        "effect_en": "Grants flight and gives +2 Black Hearts.",
+    },
+    "Oh Crap": {
+        "tag": "poop", "added_in": "Afterbirth",
+        "effect_en": "Destroying a pile of poop restores half of a red heart.",
+    },
+    "Bookworm": {
+        "tag": "book", "added_in": "Afterbirth+",
+        "effect_en": "Roughly 25% of the time, Isaac shoots an extra tear, like 20/20.",
+    },
+    "Adult": {
+        "items": [], "added_in": "Afterbirth+",
+        "pills": ["Puberty"],
+        "effect_en": "+1 Red Heart Container; Isaac's voice becomes deeper.",
+    },
+    "Spider Baby (Transformation)": {
+        "tag": "spider", "added_in": "Afterbirth+",
+        "effect_en": "Spawns a spider familiar that applies random status effects to enemies it comes into contact with.",
+    },
+    "Stompy": {
+        "items": ["Leo", "Magic Mushroom"], "added_in": "Afterbirth+",
+        "pills": ["One Makes You Larger"],
+        "effect_en": "Taking damage has a chance to spawn rock waves; Isaac can break obstacles by walking over them.",
+    },
+    "Necromancer": {
+        "items": ["The Necronomicon", "Missing Page 2"], "added_in": "Repentance+",
+        "trinkets": ["A Missing Page"],
+        "effect_en": "The Necronomicon becomes empowered: it can be used 10 times with no recharge between uses per floor, then turns back to normal for the rest of the floor.",
+    },
+    "Super Bum": {
+        "items": ["Bum Friend", "Dark Bum", "Key Bum"], "added_in": "Afterbirth",
+        "effect_en": "Replaces Bum Friend, Dark Bum, and Key Bum with Super Bum, who collects all of their pickups and offers twice the rewards.",
+    },
+}
+
+_item_id_by_name = {it["name"].lower(): it["id"] for it in items}
+_trinket_id_by_name = {t["name"].lower(): t["id"] for t in trinkets}
 trans_names = {r["transformation"]: r["name"] for r in cargo["transformation_name"]}
-trans_items = {}
-trans_src = os.path.join(RAW, "eid_rep_transformations.lua")
-if os.path.exists(trans_src):
-    for m in re.finditer(r'\["5\.100\.(\d+)"\]\s*=\s*"([\d, ]+)"', read(trans_src)):
-        iid = int(m.group(1))
-        for t in m.group(2).split(","):
-            if t.strip():
-                trans_items.setdefault(int(t), []).append(iid)
 
 transformations = []
 for r in cargo["transformation"]:
     tid = int(r["id"])
+    name = trans_names.get(r["_pageName"], r["_pageName"])
+    meta = TRANSFORMATIONS_META.get(name, {})
+    item_ids = set()
+    tag = meta.get("tag")
+    if tag:
+        item_ids.update(it["id"] for it in items if tag in it.get("tags", []))
+    for item_name in meta.get("items", []):
+        iid = _item_id_by_name.get(item_name.lower())
+        if iid is not None:
+            item_ids.add(iid)
+    trinket_ids = set()
+    for trinket_name in meta.get("trinkets", []):
+        trinket_id = _trinket_id_by_name.get(trinket_name.lower())
+        if trinket_id is not None:
+            trinket_ids.add(trinket_id)
     transformations.append({
         "id": tid,
-        "name": trans_names.get(r["_pageName"], r["_pageName"]),
-        "items": sorted(trans_items.get(tid, [])),
+        "name": name,
+        "items": sorted(item_ids),
+        "trinkets": sorted(trinket_ids),
+        "pills": meta.get("pills", []),
+        "threshold": 3,
+        "effect_en": meta.get("effect_en", ""),
         "wiki_page": r["_pageName"],
+        "added_in": meta.get("added_in") or added_in(r["_pageName"]),
     })
     add_img(transformations[-1], "transformation",
             slug(trans_names.get(r["_pageName"], r["_pageName"])),

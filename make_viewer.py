@@ -74,20 +74,29 @@ for c in data.get("characters", []):
 
 # Transformations + readable item names
 transformation_images = ZH.get("transformation_images", {})
+item_en_by_id = {x.get("id"): x.get("name", "") for x in data.get("items", []) if x.get("id") is not None}
+trinket_en_by_id = {x.get("id"): x.get("name", "") for x in data.get("trinkets", []) if x.get("id") is not None}
+trinket_zh_by_id = {x.get("id"): x.get("name_zh", "") for x in data.get("trinkets", []) if x.get("id") is not None}
 for t in data.get("transformations", []):
-    put_zh(t, name_zh=ZH.get("transformations", {}).get(t.get("name"), ""))
+    put_zh(t,
+           name_zh=ZH.get("transformations", {}).get(t.get("name"), ""),
+           effect_zh=ZH.get("transformation_effects", {}).get(t.get("name"), ""))
     img = transformation_images.get(t.get("name"))
     if img and os.path.exists(os.path.join(ROOT, img)):
         t["image"] = img
         t["image_url"] = ""
-    names = []
-    for iid in t.get("items", []):
-        if iid in item_zh_by_id:
-            names.append(item_zh_by_id[iid] or str(iid))
-        else:
-            names.append(str(iid))
-    if names:
-        t["item_names_zh"] = names
+    item_names = [item_en_by_id.get(iid) or str(iid) for iid in t.get("items", [])]
+    item_names_zh = [item_zh_by_id.get(iid) or item_en_by_id.get(iid) or str(iid)
+                     for iid in t.get("items", [])]
+    if item_names:
+        t["item_names"] = item_names
+        t["item_names_zh"] = item_names_zh
+    trinket_names = [trinket_en_by_id.get(tid) or str(tid) for tid in t.get("trinkets", [])]
+    trinket_names_zh = [trinket_zh_by_id.get(tid) or trinket_en_by_id.get(tid) or str(tid)
+                        for tid in t.get("trinkets", [])]
+    if trinket_names:
+        t["trinket_names"] = trinket_names
+        t["trinket_names_zh"] = trinket_names_zh
 
 # Entities: id.variant.subtype is the exact key used by the Chinese wiki.
 entity_images = ZH.get("entity_images", {})
@@ -302,6 +311,8 @@ const UI = {
     fields:{id:'ID', name:'名称', type:'类型', quality:'品质', quote:'格言', recharge:'充能',
       description:'描述', description_en:'英文描述', description_zh:'中文描述', requirements:'解锁条件',
       requirements_zh:'中文解锁条件', reward_zh:'中文奖励', notes:'备注', added_in:'引入版本',
+      effect_en:'英文套装效果', effect_zh:'中文套装效果', trinkets:'包含饰品', pills:'包含药丸',
+      threshold:'所需件数', trinket_names_zh:'饰品（中文）',
       unlocked_by:'解锁方式', unlocked_by_zh:'解锁成就', damage:'伤害', tears:'射速', speed:'移速', range:'射程',
       goal:'目标', character:'使用角色', starting_item:'初始道具', starting_pickup:'初始掉落',
       starting_trinket:'初始饰品', blindfolded:'蒙眼', has_shops:'有商店',
@@ -327,7 +338,9 @@ const UI = {
     fields:{id:'ID', name:'Name', type:'Type', quality:'Quality', quote:'Quote', recharge:'Recharge',
       description:'Description', description_en:'English description', description_zh:'Chinese description',
       requirements:'Requirements', requirements_zh:'Chinese requirements', reward_zh:'Chinese reward',
-      notes:'Notes', added_in:'Added in', unlocked_by:'Unlocked by', unlocked_by_zh:'Unlocked by (zh)', damage:'Damage', tears:'Tears',
+      notes:'Notes', added_in:'Added in', effect_en:'English set effect', effect_zh:'Chinese set effect',
+      trinkets:'Trinkets', pills:'Pills', threshold:'Required items', trinket_names_zh:'Trinkets (Chinese)',
+      unlocked_by:'Unlocked by', unlocked_by_zh:'Unlocked by (zh)', damage:'Damage', tears:'Tears',
       speed:'Speed', range:'Range', goal:'Goal', character:'Character', starting_item:'Starting item',
       starting_pickup:'Starting pickup', starting_trinket:'Starting trinket', blindfolded:'Blindfolded',
       has_shops:'Shops', has_treasure_rooms:'Treasure rooms', unlocks:'Unlocks', wiki_page:'Wiki page',
@@ -407,8 +420,8 @@ function sourceBlock(o){
 }
 
 function descFor(o){
-  if (state.lang === 'zh') return o.description_zh || o.summary_zh || o.description_en || o.description || o.requirements_zh || o.requirements || '';
-  return o.description_en || o.description || o.text_en || o.requirements || o.summary_zh || '';
+  if (state.lang === 'zh') return o.description_zh || o.effect_zh || o.summary_zh || o.description_en || o.effect_en || o.description || o.requirements_zh || o.requirements || '';
+  return o.description_en || o.effect_en || o.description || o.text_en || o.requirements || o.summary_zh || '';
 }
 
 function metaFor(o){
@@ -461,7 +474,7 @@ function rechargeInfo(raw){
 }
 
 function fieldRows(o){
-  const skip = new Set(['name','name_zh','description','description_en','description_zh','requirements','requirements_zh','requirements_zh','summary_zh','text_en','key','image','image_url','item_names_zh','reward_zh','name_en']);
+  const skip = new Set(['name','name_zh','description','description_en','description_zh','requirements','requirements_zh','requirements_zh','summary_zh','text_en','key','image','image_url','item_names','item_names_zh','trinket_names','trinket_names_zh','effect_en','effect_zh','reward_zh','name_en']);
   const rows = [];
   for (const [k,v] of Object.entries(o)){
     if (skip.has(k) || k.startsWith('_')) continue;
@@ -471,7 +484,11 @@ function fieldRows(o){
     const zhKey = k+'_zh';
     let shown = v, en = '', rowLabel = label(k);
     if (state.lang==='zh' && o[zhKey]) { shown = o[zhKey]; en = v; }
-    if (k==='items' && Array.isArray(v)){
+    const memberNamesZh = k==='items' ? o.item_names_zh : (k==='trinkets' ? o.trinket_names_zh : null);
+    if ((k==='items' || k==='trinkets') && Array.isArray(v) && memberNamesZh){
+      const names = state.lang==='zh' ? memberNamesZh : ((k==='items' ? o.item_names : o.trinket_names) || v);
+      shown = names.map(x=>`<span class="chip">${esc(x)}</span>`).join('');
+    } else if (k==='items' && Array.isArray(v)){
       shown = v.map(x=>{
         if (typeof x !== 'object') return `<span class="chip">${esc(x)}</span>`;
         const n = state.lang==='zh' ? (x.name_zh || x.name) : (x.name || x.name_zh);

@@ -24,7 +24,7 @@
   h1 small { color:var(--dim); font-weight:400; font-size:11px; margin-left:8px; }
   .tabs { display:flex; gap:6px; }
   .tab { flex:1; text-align:center; padding:8px; border-radius:10px; cursor:pointer;
-         background:var(--panel); color:var(--dim); font-size:14px; border:1px solid var(--line); }
+         background:var(--panel); color:var(--dim); font-size:14px; border:1px solid var(--line); white-space:nowrap; }
   .tab.on { background:var(--acc); color:#20160a; font-weight:650; border-color:var(--acc); }
   .wrap { padding:14px 14px 60px; }
   /* 搜索栏和分类在顶部导航下方吸顶，滚动时始终可用 */
@@ -57,18 +57,40 @@
   .cnt { color:var(--dim); font-size:12px; margin:0 2px 10px; }
   .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:8px; }
   .card { background:var(--panel); border:2px solid var(--line); border-radius:12px;
-          padding:5px; cursor:pointer; transition:.12s; overflow:hidden; }
+          padding:5px; cursor:pointer; transition:.12s; overflow:hidden; position:relative; }
   .card:hover, .card:active { background:var(--panel2); transform:translateY(-1px); }
   /* 卡片只显示图标，类型靠边框颜色区分 */
-  .card.k-items { border-color:#b58343; position:relative; }
+  .card.k-items { border-color:#b58343; }
   .card.k-trinkets { border-color:#5bb97a; }
   .card.k-cards { border-color:#7aa2f7; }
+  .card.k-sets { border-color:#9a6ad0; }
   .card.k-pills { border-color:#d97a9e; }
   /* 药丸没有固定图标，卡片直接显示名称和效果 */
   .card.k-pills { grid-column:1/-1; padding:10px 12px; }
   /* 房间说明同样用文字卡片 */
   .card.k-rooms { border-color:#58b6c9; grid-column:1/-1; padding:10px 12px; }
   .card.k-rooms .pill-name { color:#9fdce8; }
+  /* 套装卡片：外观 + 效果，点开看完整成员 */
+  .card.k-sets { grid-column:1/-1; padding:10px 12px; display:flex; gap:11px; align-items:center; }
+  .set-thumb { width:54px; height:54px; object-fit:contain; border-radius:9px;
+               background:#262b37; flex:none; }
+  .set-thumb.ph { display:flex; align-items:center; justify-content:center;
+                  color:#c9a7ee; font-size:18px; font-weight:800; }
+  .set-info { min-width:0; flex:1; }
+  .set-name { font-size:14px; font-weight:700; color:#e7d4ff; }
+  .set-count { margin-left:8px; padding:1px 7px; border-radius:6px; background:#332343;
+               color:#c9a7ee; font-size:10.5px; font-weight:600; vertical-align:1px; }
+  .set-effect { color:#c3c9d4; font-size:12.5px; line-height:1.5; margin-top:2px; }
+  .set-meta { color:var(--dim); font-size:11px; margin-top:3px; }
+  /* 右下角「套」：该道具/饰品可参与套装；左下角彩点：房间来源 */
+  .setmark { position:absolute; z-index:2; right:4px; bottom:4px; width:16px; height:16px;
+             display:flex; align-items:center; justify-content:center; border-radius:5px;
+             background:rgba(74,45,102,.94); color:#e7d4ff; font-size:9.5px; font-weight:800;
+             border:1px solid rgba(201,167,238,.65); }
+  .roommarks { position:absolute; z-index:2; left:4px; bottom:4px; display:flex; align-items:center;
+               gap:2px; padding:2px 3px; border-radius:5px; background:rgba(14,16,21,.86); }
+  .roommarks i { width:5px; height:5px; border-radius:50%; display:block; }
+  .roommarks b { color:var(--dim); font-size:8px; font-weight:700; line-height:1; }
   .pill-name { font-weight:650; font-size:13.5px; line-height:1.35; color:#f0b4c8; }
   .pill-desc { color:#c3c9d4; font-size:12.5px; line-height:1.5; margin-top:2px; }
   .thumb { width:100%; height:auto; aspect-ratio:1/1; object-fit:contain; border-radius:8px;
@@ -83,6 +105,7 @@
   #kindTabs .tab[data-kind="items"]::before,
   #kindTabs .tab[data-kind="trinkets"]::before,
   #kindTabs .tab[data-kind="cards"]::before,
+  #kindTabs .tab[data-kind="sets"]::before,
   #kindTabs .tab[data-kind="pills"]::before,
   #kindTabs .tab[data-kind="rooms"]::before {
     content:""; display:inline-block; width:6px; height:6px; border-radius:50%;
@@ -91,6 +114,7 @@
   #kindTabs .tab[data-kind="items"]::before { background:#b58343; }
   #kindTabs .tab[data-kind="trinkets"]::before { background:#5bb97a; }
   #kindTabs .tab[data-kind="cards"]::before { background:#7aa2f7; }
+  #kindTabs .tab[data-kind="sets"]::before { background:#9a6ad0; }
   #kindTabs .tab[data-kind="pills"]::before { background:#d97a9e; }
   #kindTabs .tab[data-kind="rooms"]::before { background:#58b6c9; }
   .quality { position:absolute; z-index:2; top:4px; right:4px; width:18px; height:18px;
@@ -132,6 +156,9 @@
     header { padding:9px 14px 8px; }
     h1 { font-size:16px; margin-bottom:7px; }
     .tab { padding:7px; }
+    /* 7 个分类在手机上排成 4+3 两行，避免标签竖排换行 */
+    #kindTabs { flex-wrap:wrap; gap:5px; }
+    #kindTabs .tab { flex:1 1 calc(25% - 5px); padding:6px 3px; font-size:12.5px; }
     .search-fixed { padding-top:6px; padding-bottom:7px; }
     .qopt { padding:7px 0; font-size:12px; }
     /* 手机端图标缩到约当前的四分之一面积（约 48px），一屏能看到更多条目 */
@@ -143,7 +170,17 @@
     .battery { top:2px; left:2px; height:11px; min-width:13px; padding:0 2px;
                border-width:1px; border-radius:3px; font-size:7.5px; }
     .battery::after { right:-2px; width:1.5px; height:4px; }
+    .setmark { right:2px; bottom:2px; width:12px; height:12px; font-size:7.5px; border-radius:4px; }
+    .roommarks { left:2px; bottom:2px; gap:1.5px; padding:1.5px 2px; border-radius:4px; }
+    .roommarks i { width:3.5px; height:3.5px; }
+    .roommarks b { font-size:6px; }
     .card.k-pills, .card.k-rooms { padding:9px 10px; border-width:2px; }
+    .card.k-sets { padding:9px 10px; border-width:2px; gap:9px; }
+    .set-thumb { width:44px; height:44px; }
+    .set-name { font-size:13px; }
+    .set-effect { font-size:11.5px; }
+    .set-meta { font-size:10px; }
+    .mset-members { grid-template-columns:repeat(auto-fill,minmax(78px,1fr)); }
     canvas { width:auto; height:auto; max-width:100%; max-height:55vh; max-height:55dvh; }
     .actions { position:fixed; left:0; right:0; bottom:0; z-index:40; margin:0;
                padding:9px 14px calc(9px + env(safe-area-inset-bottom));
@@ -201,6 +238,36 @@
   .mlink { color:#8fc7e8; text-decoration:none; border-bottom:1px solid rgba(143,199,232,.45); }
   .mlink:hover, .mlink:active { color:#bde6f8; }
   .mdesc { font-size:13.5px; line-height:1.75; color:#c3c9d4; white-space:pre-wrap; margin:10px 0 0; }
+  /* 详情里的套装与房间来源 */
+  .msets { margin-top:12px; }
+  .msets-k, .msources-k, .mset-group-k { color:var(--dim); font-size:11.5px; margin-bottom:5px; }
+  .mset { padding:8px 10px; border:1px solid #4a3563; border-radius:9px;
+          background:#211a2b; margin-bottom:6px; cursor:pointer; }
+  .mset:hover, .mset:active { background:#2a2138; border-color:#7d5aa3; }
+  .mset-top { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
+  .mset-top b { color:#e7d4ff; font-size:13.5px; }
+  .mset-top span { color:#b99ad6; font-size:10.5px; flex:none; }
+  .mset-effect { color:#c3c9d4; font-size:12px; line-height:1.5; margin-top:2px; }
+  .msources { margin-top:10px; padding:8px 10px; border:1px solid #2f4a63; border-radius:9px;
+              background:#16202a; }
+  .msources.none { color:var(--dim); font-size:12px; border-style:dashed; background:transparent; }
+  .msource-list { display:flex; flex-wrap:wrap; gap:5px; }
+  .msource { display:inline-flex; align-items:center; gap:5px; padding:2px 8px;
+             border-radius:999px; background:#202b37; color:#bcd0e3; font-size:11.5px; }
+  .msource i { width:7px; height:7px; border-radius:50%; display:block; flex:none; }
+  .mset-desc { margin-top:10px; padding:9px 10px; border:1px solid #4a3563; border-radius:9px;
+               background:#211a2b; color:#e7d4ff; font-size:13px; line-height:1.65; }
+  .mset-req { color:var(--dim); font-size:12px; margin-top:7px; }
+  .mset-pill { margin-top:7px; color:var(--dim); font-size:12px; }
+  .mset-group-k { margin-top:12px; }
+  .mset-members { display:grid; grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); gap:6px; }
+  .msetmember { display:flex; flex-direction:column; align-items:center; gap:4px; padding:6px 4px;
+                border:1px solid var(--line); border-radius:9px; background:var(--panel2);
+                color:var(--fg); font:inherit; font-size:10.5px; line-height:1.25; cursor:pointer;
+                text-align:center; }
+  .msetmember:hover, .msetmember:active { border-color:#9a6ad0; background:#2b2438; }
+  .msetmember img, .msetmember .mph { width:36px; height:36px; object-fit:contain; border-radius:6px;
+                background:#262b37; flex:none; }
   .mtags { margin-top:10px; }
   @media (min-width:640px) { .modal { align-items:center; } .sheet { border-radius:16px; } }
 </style>
@@ -218,13 +285,14 @@
 <div class="wrap" id="view-search">
   <div class="search-fixed" id="searchFixed">
     <div class="bar">
-      <input type="search" id="q" placeholder="搜道具 / 饰品 / 卡牌 / 房间：俗称 / 中文名 / 拼音 / 长相">
+      <input type="search" id="q" placeholder="搜道具 / 饰品 / 卡牌 / 套装 / 房间：俗称 / 中文名 / 拼音 / 长相">
     </div>
     <div class="tabs" id="kindTabs">
       <div class="tab on" data-kind="all">全部</div>
       <div class="tab" data-kind="items">道具</div>
       <div class="tab" data-kind="trinkets">饰品</div>
       <div class="tab" data-kind="cards">卡牌</div>
+      <div class="tab" data-kind="sets">套装</div>
       <div class="tab" data-kind="pills">药丸</div>
       <div class="tab" data-kind="rooms">房间</div>
     </div>
@@ -310,14 +378,16 @@
     <b>这是什么</b><br>
     面向手机/主机玩家的《以撒的结合：忏悔》图鉴，解决"只能靠肉眼或记名字找道具"的痛点。<br><br>
     <b>怎么用</b><br>
-    · <b>搜索</b>：默认同时搜索道具 / 饰品 / 卡牌，支持俗称、中文名、英文名、拼音、首字母、"长相"标签模糊搜索；药丸请切到「药丸」分类搜索。搜索栏和分类栏吸顶，结果一次全部显示，不再分页。搜索页还可按<b>房间道具池</b>和<b>道具品质</b>筛选道具（普通/贪婪模式合并；品质 0–4 可多选，含「无品质」）；选中房间或品质会自动切到「道具」，切到「全部」或其他分类会清空筛选。<br>
+    · <b>搜索</b>：默认同时搜索道具 / 饰品 / 卡牌，支持俗称、中文名、英文名、拼音、首字母、"长相"标签模糊搜索；药丸、房间和套装请切到对应分类搜索。搜索栏和分类栏吸顶，结果一次全部显示，不再分页。搜索页还可按<b>房间道具池</b>和<b>道具品质</b>筛选道具（普通/贪婪模式合并；品质 0–4 可多选，含「无品质」）；选中房间或品质会自动切到「道具」，切到「全部」或其他分类会清空筛选。<br>
     · <b>颜色标签</b>：从图标内部像素提取主色，忽略透明边缘和黑色描边；只有成片黑色主体才标「黑色」，每个图标最多两个主色。<br>
-    · <b>详情</b>：道具/饰品/卡牌卡片只显示图标，边框颜色区分类型（金=道具、绿=饰品、蓝=卡牌、粉=药丸、青=房间），道具图标右上角显示品质等级，左上角电池角标显示充能数量（数字=房间数；绿色电池=随时间自动充能，数字为秒数）；点开详情会写明充能数、充能方式、解锁条件（成就与达成条件），并附「以撒 Wiki」跳转链接（灰机中文维基 isaac.huijiwiki.com）。药丸和房间没有固定图标，卡片直接显示名称和说明。<br>
+    · <b>套装</b>：卡片右下角的紫色「套」表示该道具/饰品可参与变形套装；点开详情可直接看套装效果，再点套装条目查看全部成员。切到「套装」分类可浏览 16 个套装（嗝屁猫、苍蝇、蘑菇、天使等）的完整效果和所需成员。<br>
+    · <b>房间来源</b>：道具卡片左下角的彩色小点表示它可能出现的房间（宝箱房、商店、恶魔房、天使房、Boss 房、秘密房、图书馆、星球房、诅咒房）；详情里会写明全部房间/箱子/乞丐等来源。大部分道具会同时出现在多个道具池。<br>
+    · <b>详情</b>：道具/饰品/卡牌卡片只显示图标，边框颜色区分类型（金=道具、绿=饰品、蓝=卡牌、紫=套装、粉=药丸、青=房间），道具图标右上角显示品质等级，左上角电池角标显示充能数量（数字=房间数；绿色电池=随时间自动充能，数字为秒数）；点开详情会写明充能数、充能方式、套装效果、房间来源和解锁条件（成就与达成条件），并附「以撒 Wiki」跳转链接（灰机中文维基 isaac.huijiwiki.com）。药丸和房间没有固定图标，卡片直接显示名称和说明。<br>
     · <b>拍照识别</b>：一次只框一个道具/饰品/卡牌的本体；尽量贴边留 2–4px，别把底座/大片背景框进来，框大一点、歪一点会自动多裁几圈兜底。可以先选场景（宝箱房/商店/恶魔房等），只按该场景道具池过滤道具，饰品/卡牌始终保留；不确定就选「不限」。整图只适合图标占满画面的特写，游戏截图请框选；药丸外观随机，无法靠图识别。<br>
-    · <b>卡片边框</b>：道具外框金色、饰品绿色、卡牌蓝色、药丸粉色、房间青色；主动道具左上角有电池角标（数字=充能数量），被动道具没有电池。<br><br>
+    · <b>卡片边框</b>：道具外框金色、饰品绿色、卡牌蓝色、套装紫色、药丸粉色、房间青色；主动道具左上角有电池角标（数字=充能数量），被动道具没有电池。<br><br>
     <b>离线使用</b><br>
     <button class="btn alt" id="cacheBtn" style="margin:6px 0">缓存全部图标（约 4MB）</button>
-    <div class="hint" id="cacheInfo" style="margin:2px 0 10px">默认像素模板完全离线；拍屏小模型 / ORB / 端侧向量首次切换需联网下载一次，之后也会缓存。点此把 1000 张图标也缓存下来，之后断网也能看。</div><br>
+    <div class="hint" id="cacheInfo" style="margin:2px 0 10px">默认像素模板完全离线；拍屏小模型 / ORB / 端侧向量首次切换需联网下载一次，之后也会缓存。点此把全部图标（含 16 个套装形象）也缓存下来，之后断网也能看。</div><br>
     <b>识别原理（默认：无模型）</b><br>
     默认像素模板：24×24 彩色模板 + alpha 掩码（向内腐蚀 1px）；识别时先估计选框边缘背景色，用泛洪填充去掉与边缘连通的背景，再保留中央前景块，从原图重新高分辨率裁切（不是先用 640px 缩略图），叠加自动前景框、中心裁切、多圈裁切、5 个旋转 × 9 个平移，并对偏色照片额外生成按通道标准化的副本，最多约 1800–1900 个候选，只比对道具本体像素。免联网、无模型包。<br>
     可选引擎：② 拍屏 CNN（手机拍屏幕推荐；96×96 小型 CNN，由合成拍屏数据训练，模型约 4MB，首次含运行库约 14MB；先取场景过滤后的前 64 个候选，再用像素模板距离复核）；③ OpenCV ORB（首次约 15MB，特征点投票；只在前景 mask 内提特征，匹配点少于 3 个时自动回退像素模板）；④ 端侧 DINOv2-small（首次约 35–37MB，CLS + 颜色/边缘/灰度混合向量；查询图先去掉背景，再用像素模板对前 24 个候选复核）；⑤ 自定义模板 JSON。②③④ 只在切换时按需下载并缓存，之后离线可用；默认 ① 不需要额外下载。<br>
@@ -327,7 +397,7 @@
     合成拍屏评测（24 张，非真实准确率承诺）：拍屏 CNN + 像素模板复核在完整选框上 Top1 约 23/24，模板约 20/24；选框偏松时仍有约 22/24。合成集不能替代真实手机照片；真实失败样本仍需继续收集。<br>
     开源模型说明：DINOv2-small（Apache 2.0）已本地打包为 int8 ONNX；拍屏 CNN 由仓库图标合成数据训练，不含外部预训练权重；OpenCV.js（Apache 2.0）随应用提供。Isaac 专用 YOLO 权重没有明确许可证，未打包。<br><br>
     <b>数据</b><br>
-    719 道具 · 188 饰品 · 97 卡牌 · 51 药丸 · 27 房间说明，含中文名、效果、品质、俗称、象形标签。<br><br>
+    719 道具 · 188 饰品 · 97 卡牌 · 51 药丸 · 16 套装 · 27 房间说明，含中文名、效果、品质、俗称、象形标签、套装效果和房间来源。<br><br>
     <b>数据来源</b><br>
     · 名称 / 效果：<a href="https://github.com/wofsauge/External-Item-Descriptions" target="_blank" rel="noopener">External-Item-Descriptions</a>（仓库未附 LICENSE）<br>
     · 品质 / 标签 / 道具池 / 成就等：<a href="https://bindingofisaacrebirth.wiki.gg" target="_blank" rel="noopener">bindingofisaacrebirth.wiki.gg</a>（CC BY-SA 4.0）<br>

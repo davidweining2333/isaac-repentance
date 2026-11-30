@@ -29,6 +29,7 @@
   "characters": { "Isaac": "以撒" },
   "character_images": { "Isaac": "images/player/isaac.png" },
   "transformations": { "Guppy": "嗝屁猫！" },
+  "transformation_effects": { "Guppy": "获得飞行；..." },
   "transformation_images": { "Guppy": "images/transformation/guppy.gif" },
   "floors": { "Basement": "地下室" },
   "room_types": { "Shop": "商店" },

@@ -22,8 +22,32 @@
   });
 
   /* ---------- 模糊搜索：默认全类型 ---------- */
-  const KIND_LABEL = { items: "道具", trinkets: "饰品", cards: "卡牌", pills: "药丸", rooms: "房间" };
+  const KIND_LABEL = { items: "道具", trinkets: "饰品", cards: "卡牌", pills: "药丸", rooms: "房间", sets: "套装" };
   const TYPE_LABEL = { active: "主动道具", passive: "被动道具" };
+  const ROOM_META = {
+    treasure: { label: "宝箱房", color: "#b58343" },
+    shop: { label: "商店", color: "#5bb97a" },
+    devil: { label: "恶魔房", color: "#e8654f" },
+    angel: { label: "天使房", color: "#8fc7e8" },
+    boss: { label: "Boss 房", color: "#d97a9e" },
+    secret: { label: "秘密房", color: "#58b6c9" },
+    library: { label: "图书馆", color: "#c08b2e" },
+    planetarium: { label: "星球房", color: "#8a5bb0" },
+    curse: { label: "诅咒房", color: "#7a5bb0" },
+    golden: { label: "金箱子", color: "#d9a441" },
+    redchest: { label: "红箱子", color: "#b84a4a" },
+    wooden: { label: "木箱子", color: "#9a714a" },
+    momschest: { label: "妈妈的箱子", color: "#c77d9a" },
+    oldchest: { label: "旧箱子", color: "#8f8a78" },
+    beggar: { label: "乞丐", color: "#a0a0a0" },
+    keymaster: { label: "钥匙大师", color: "#c9b458" },
+    shellgame: { label: "猜壳游戏", color: "#7aa2f7" },
+    crane: { label: "夹娃娃机", color: "#d97a9e" }
+  };
+  const setById = new Map(((G && G.sets) || []).map(s => [s.id, s]));
+  const itemById = new Map(((G && G.items) || []).map(x => [x.id, x]));
+  const trinketById = new Map(((G && G.trinkets) || []).map(x => [x.id, x]));
+  const setsFor = (r) => (r && r.sets ? r.sets.map(id => setById.get(id)).filter(Boolean) : []);
 
   /* 主动道具充能：数字=房间数；Ns=随时间自动充能；其余是特殊值。
      pip = 电池角标里显示的充能数量。 */
@@ -59,11 +83,12 @@
     { key: "items", label: KIND_LABEL.items },
     { key: "trinkets", label: KIND_LABEL.trinkets },
     { key: "cards", label: KIND_LABEL.cards },
+    { key: "sets", label: KIND_LABEL.sets },
     { key: "pills", label: KIND_LABEL.pills },
     { key: "rooms", label: KIND_LABEL.rooms }
   ];
-  /* 「全部」只混合道具/饰品/卡牌；药丸和房间只有切到各自分类才显示 */
-  const ALL_KINDS = SEARCH_KINDS.filter(g => g.key !== "pills" && g.key !== "rooms");
+  /* 「全部」只混合道具/饰品/卡牌；套装、药丸和房间只有切到各自分类才显示 */
+  const ALL_KINDS = SEARCH_KINDS.filter(g => !["sets", "pills", "rooms"].includes(g.key));
   let kind = "all", query = "";
   let activeRoom = "all", activeRoomIds = null, activeRoomLabel = "";
   const activeQualities = new Set();
@@ -135,7 +160,26 @@
 
   function cardHTML(r, i, groupKey) {
     const name = r.name_zh || r.name || "";
-    /* 药丸外观随机，没有固定图标；直接展示名称和效果，避免无意义的占位图标 */
+    /* 套装：一张卡直接显示外观、效果和成员数量，点开看完整成员 */
+    if (groupKey === "sets") {
+      const effect = r.effect_zh || r.effect_en || "（暂无效果描述）";
+      const count = ((r.item_ids || []).length + (r.trinket_ids || []).length);
+      const pillNames = (r.pills_zh && r.pills_zh.length) ? r.pills_zh : (r.pills || []);
+      const meta = [count ? `${count} 件可参与` : "", pillNames.length ? `药丸：${pillNames.join(" / ")}` : ""].filter(Boolean).join(" · ") || "暂无成员数据";
+      const thresholdLabel = (!count && pillNames.length) ? `${r.threshold || 3} 颗药丸` : `集齐 ${r.threshold || 3} 件`;
+      const thumb = (r.image || r.image_url)
+        ? `<img class="set-thumb" src="${IMG(r)}" alt="${esc(name)}" loading="lazy" onerror="this.style.visibility='hidden'">`
+        : `<div class="set-thumb ph">套</div>`;
+      return `<div class="card k-sets set-card" data-idx="${i}" data-kind="sets"
+        title="${esc(name)}：${esc(effect)}" aria-label="${esc(name)}，${esc(effect)}">
+        ${thumb}
+        <div class="set-info">
+          <div class="set-name">${esc(name)}<span class="set-count">${thresholdLabel}</span></div>
+          <div class="set-effect">${esc(effect)}</div>
+          <div class="set-meta">${esc(meta)}</div>
+        </div>
+      </div>`;
+    }
     /* 药丸外观随机、房间没有图标，直接展示名称和说明文字 */
     if (groupKey === "pills" || groupKey === "rooms") {
       const effect = r.desc_zh || "（暂无效果描述）";
@@ -159,8 +203,18 @@
     const chargeHTML = charge
       ? `<span class="battery${charge.auto ? " auto" : ""}" title="${esc(charge.title)}" aria-label="${esc(charge.title)}">${esc(charge.pip)}</span>`
       : "";
-    const fullLabel = charge ? `${label} · ${charge.title}` : label;
-    return `<div class="card k-${groupKey}" data-idx="${i}" data-kind="${groupKey}" title="${esc(fullLabel)}" aria-label="${esc(fullLabel)}">${thumb}${qual}${chargeHTML}</div>`;
+    /* 套装标记：右下角紫色「套」；房间来源：左下角彩色小点 */
+    const setList = (groupKey === "items" || groupKey === "trinkets") ? setsFor(r) : [];
+    const setMark = setList.length
+      ? `<span class="setmark" title="${esc("套装：" + setList.map(s => s.name_zh || s.name).join(" / "))}" aria-label="${esc("可参与套装：" + setList.map(s => s.name_zh || s.name).join("、"))}">套</span>`
+      : "";
+    const roomList = groupKey === "items" ? (r.rooms || []) : [];
+    const roomMark = roomList.length
+      ? `<span class="roommarks" title="${esc("房间：" + roomList.map(x => x.label).join(" / "))}" aria-label="${esc("房间：" + roomList.map(x => x.label).join("、"))}">${roomList.slice(0, 4).map(x => `<i style="background:${(ROOM_META[x.key] || {}).color || "#98a0b0"}"></i>`).join("")}${roomList.length > 4 ? `<b>+${roomList.length - 4}</b>` : ""}</span>`
+      : "";
+    const extras = [setList.length ? "套装：" + setList.map(s => s.name_zh || s.name).join(" / ") : "", roomList.length ? "房间：" + roomList.map(x => x.label).join(" / ") : ""].filter(Boolean);
+    const fullLabel = [charge ? `${label} · ${charge.title}` : label, ...extras].join(" · ");
+    return `<div class="card k-${groupKey}" data-idx="${i}" data-kind="${groupKey}" title="${esc(fullLabel)}" aria-label="${esc(fullLabel)}">${thumb}${qual}${chargeHTML}${setMark}${roomMark}</div>`;
   }
 
   let lastList = [];
@@ -195,9 +249,9 @@
 
     lastList = picked;
 
-    let txt = `${picked.length} 条`;
+    let txt = `${picked.length} ${kind === "sets" ? "个套装" : "条"}`;
     if (query) txt += ` · “${query}”`;
-    else if (kind === "all") txt += " · 全部类型（不含药丸、房间）";
+    else if (kind === "all") txt += " · 全部类型（不含套装、药丸、房间）";
     if (activeRoom !== "all") txt += ` · ${activeRoomLabel}道具池`;
     if (activeQualities.size) txt += ` · ${qualitySummary()}`;
     $("#searchCnt").textContent = txt;
@@ -207,14 +261,77 @@
     $("#results").innerHTML = lastList.map((x, i) => cardHTML(x.r, i, x.k)).join("") || `<div class="empty">${empty}</div>`;
   }
 
+  /* 套装详情：效果 + 全部成员（道具/饰品可继续点开） */
+  function openSetDetail(s) {
+    const effect = s.effect_zh || s.effect_en || "（暂无效果描述）";
+    const itemMembers = (s.item_ids || []).map(id => itemById.get(id)).filter(Boolean);
+    const trinketMembers = (s.trinket_ids || []).map(id => trinketById.get(id)).filter(Boolean);
+    const member = (x, kind) => {
+      const name = x.name_zh || x.name || "";
+      const thumb = (x.image || x.image_url)
+        ? `<img src="${IMG(x)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`
+        : `<span class="mph">?</span>`;
+      return `<button type="button" class="msetmember" data-kind="${kind}" data-id="${x.id}" title="${esc(name)}">
+        ${thumb}<span>${esc(name)}</span></button>`;
+    };
+    const head = (s.image || s.image_url)
+      ? `<img src="${IMG(s)}" alt="" onerror="this.style.display='none'">`
+      : `<div class="mph">套</div>`;
+    const req = s.threshold || 3;
+    const pillNames = (s.pills_zh && s.pills_zh.length) ? s.pills_zh : (s.pills || []);
+    const pillNamesEn = s.pills || [];
+    const pills = pillNames.length
+      ? `<div class="mset-pill">药丸：${pillNames.map((p, i) => `<span class="ctag" title="${esc(pillNamesEn[i] || p)}">${esc(p)}</span>`).join("")}</div>`
+      : "";
+    const memberCount = itemMembers.length + trinketMembers.length;
+    const reqText = memberCount
+      ? (pillNames.length
+        ? `收集以下 ${memberCount} 件成员，并使用「${pillNames.join(" / ")}」药丸后自动变形。`
+        : `收集以下任意 ${req} 件道具或饰品后自动变形。`)
+      : (pillNames.length
+        ? `使用 ${req} 颗「${pillNames.join(" / ")}」药丸后自动变形。`
+        : `集齐 ${req} 件成员后自动变形。`);
+    const triggerLabel = (!memberCount && pillNames.length) ? `收集 ${req} 颗药丸后触发` : `集齐 ${req} 件触发`;
+    $("#modal .mbody").innerHTML = `
+      <div class="mhead">${head}
+        <div><div class="mtitle">${esc(s.name_zh || s.name)}</div>
+        <div class="msub">套装 / 变形 · ${triggerLabel}</div></div>
+      </div>
+      <div class="mset-desc">${esc(effect)}</div>
+      <div class="mset-req">${esc(reqText)}${s.name ? `<span class="msub"> · ${esc(s.name)}</span>` : ""}</div>
+      ${pills}
+      ${itemMembers.length ? `<div class="mset-group-k">道具 · ${itemMembers.length}</div><div class="mset-members">${itemMembers.map(x => member(x, "items")).join("")}</div>` : ""}
+      ${trinketMembers.length ? `<div class="mset-group-k">饰品 · ${trinketMembers.length}</div><div class="mset-members">${trinketMembers.map(x => member(x, "trinkets")).join("")}</div>` : ""}
+      <div class="msub" style="margin-top:12px">套装 · ID ${s.id}${s.wiki_page ? ` · ${esc(s.wiki_page)}` : ""}</div>`;
+    $("#modal").classList.add("on");
+  }
+
   /* 卡片详情弹层 */
   function openDetail(r, kindKey) {
+    if (kindKey === "sets") { openSetDetail(r); return; }
     const quality = r.quality != null ? `<span class="mq q${r.quality}">品质 ${r.quality}</span>` : "";
     const head = (r.image || r.image_url)
       ? `<img src="${IMG(r)}" onerror="this.style.display='none'">`
       : `<div class="mph pillph">${esc(KIND_LABEL[kindKey] || "")}</div>`;
     const tags = [...(r.nick || []), ...(r.look || [])];
     const sub = [r.name || "", TYPE_LABEL[r.type] || ""].filter(Boolean).join(" · ");
+    const setList = setsFor(r);
+    const setsHTML = setList.length
+      ? `<div class="msets">
+          <div class="msets-k">可参与套装</div>
+          ${setList.map(s => `<div class="mset" data-set-id="${s.id}" role="button" tabindex="0" title="查看套装成员">
+            <div class="mset-top"><b>${esc(s.name_zh || s.name)}</b><span>集齐 ${s.threshold || 3} 件 · 查看成员 ›</span></div>
+            <div class="mset-effect">${esc(s.effect_zh || s.effect_en || "")}</div>
+          </div>`).join("")}
+        </div>`
+      : "";
+    const sources = r.sources || [];
+    const sourcesHTML = sources.length
+      ? `<div class="msources">
+          <div class="msources-k">房间 / 来源</div>
+          <div class="msource-list">${sources.map(x => `<span class="msource"><i style="background:${(ROOM_META[x.key] || {}).color || "#98a0b0"}"></i>${esc(x.label)}</span>`).join("")}</div>
+        </div>`
+      : (kindKey === "items" ? `<div class="msources none">特殊获得，没有固定的房间/道具池来源。</div>` : "");
     const charge = chargeInfo(r);
     const chargeHTML = charge
       ? `<div class="mcharge${charge.auto ? " auto" : ""}">
@@ -246,6 +363,8 @@
       ${r.quote ? `<div class="mquote">“${r.quote}”</div>` : ""}
       ${chargeHTML}
       <div class="mdesc">${(r.desc_zh || "（暂无效果描述）").replace(/</g, "&lt;")}</div>
+      ${setsHTML}
+      ${sourcesHTML}
       ${unlockHTML}
       ${tags.length ? `<div class="mtags">${tags.map(t => `<span class="ctag">${t}</span>`).join("")}</div>` : ""}
       <div class="msub" style="margin-top:10px">${KIND_LABEL[kindKey] || ""}${r.id != null ? " · ID " + r.id : ""}${wikiLink}</div>`;
@@ -258,9 +377,30 @@
     if (item) openDetail(item.r, item.k);
   });
   $("#modal").addEventListener("click", e => {
+    const member = e.target.closest(".msetmember");
+    if (member) {
+      const kind = member.dataset.kind;
+      const rec = (kind === "trinkets" ? trinketById : itemById).get(+member.dataset.id);
+      if (rec) openDetail(rec, kind);
+      return;
+    }
+    const setRow = e.target.closest("[data-set-id]");
+    if (setRow) {
+      const set = setById.get(+setRow.dataset.setId);
+      if (set) openSetDetail(set);
+      return;
+    }
     if (e.target.id === "modal" || e.target.closest(".mclose")) $("#modal").classList.remove("on");
   });
-  document.addEventListener("keydown", e => { if (e.key === "Escape") $("#modal").classList.remove("on"); });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") $("#modal").classList.remove("on");
+    const row = e.target.closest && e.target.closest("[data-set-id]");
+    if (row && (e.key === "Enter" || e.key === " ")) {
+      e.preventDefault();
+      const set = setById.get(+row.dataset.setId);
+      if (set) openSetDetail(set);
+    }
+  });
 
   render();
 
